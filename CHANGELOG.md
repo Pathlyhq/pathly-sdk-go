@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/Pathlyhq/pathly-sdk-go/compare/v0.2.0...v0.3.0) (2026-12-09)
+
+
+### Features
+
+* runs, incidents, Spaces, status pages, settings, account, members and SLA (0.2.0) ([09c011e](https://github.com/Pathlyhq/pathly-sdk-go/commit/09c011eca7f2cb6409f3c0442728e7802186b24d))
+
+
+### Bug Fixes
+
+* avoid bare URL+). in package comment (pageview junk) ([bf79626](https://github.com/Pathlyhq/pathly-sdk-go/commit/bf79626871d6003b3aff9db6835e458756cd3917))
+
 ## 0.2.0 — 2026-12-09
 
 ### Added
