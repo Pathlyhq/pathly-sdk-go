@@ -40,23 +40,72 @@ import (
 	"github.com/pathlyhq/pathly-sdk-go"
 )
 
+func ptr[T any](v T) *T { return &v }
+
 func main() {
-	client, err := pathly.New() // reads PATHLY_API_TOKEN
+	ctx := context.Background()
+	client, err := pathly.New() // lee PATHLY_API_TOKEN
 	if err != nil {
 		log.Fatal(err)
 	}
-	name := "Checkout"
-	url := "https://shop.example.com/cart"
-	interval := int64(300)
-	sc, err := client.CreateScenario(context.Background(), pathly.ScenarioInput{
-		Name:        &name,
-		URL:         &url,
-		IntervalSec: &interval,
+
+	// Un Espacio por cliente, sitio o aplicación.
+	space, err := client.CreateSpace(ctx, pathly.SpaceInput{Name: ptr("Acme Shop"), Kind: ptr("client")})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	sc, err := client.CreateScenario(ctx, pathly.ScenarioInput{
+		Name:        ptr("Checkout"),
+		URL:         ptr("https://shop.example.com/cart"),
+		IntervalSec: ptr(int64(300)),
+		SpaceID:     &space.ID,
 	}, "")
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(sc.ID)
+
+	// Ejecutar ahora y leer el veredicto.
+	if _, err := client.RunScenario(ctx, sc.ID); err != nil {
+		log.Fatal(err)
+	}
+	runs, err := client.ListRuns(ctx, sc.ID)
+	if err == nil && len(runs) > 0 {
+		fmt.Println(runs[0].Status, runs[0].LatencyMs)
+	}
+
+	// Cerrar un incidente con un informe público.
+	incidents, _ := client.ListIncidents(ctx)
+	for _, inc := range incidents {
+		if inc.Status == "open" {
+			_, _ = client.UpdateIncident(ctx, inc.ID, pathly.IncidentUpdate{
+				Status:           ptr("resolved"),
+				Postmortem:       ptr("Caché CDN purgada, pago restablecido a las 14:05."),
+				PublicPostmortem: ptr(true),
+			})
+			break
+		}
+	}
+
+	// Publicar la página de estado del Espacio.
+	page, err := client.CreateStatusPage(ctx, pathly.StatusPageInput{SpaceID: &space.ID}, "")
+	if err == nil {
+		_, _ = client.UpdateStatusPage(ctx, page.ID, pathly.StatusPageInput{Public: ptr(true)})
+	}
+
+	// Objetivo SLA, luego disponibilidad medida y presupuesto de error.
+	_, _ = client.UpsertSlaTarget(ctx, pathly.SlaTargetInput{MonitorID: &sc.ID, ObjectivePct: 99.9, WindowDays: 30}, "")
+	sla, _ := client.GetSla(ctx)
+	fmt.Println(sla)
+
+	// Plan, cuotas, ajustes y miembros.
+	account, err := client.GetAccount(ctx)
+	if err == nil {
+		fmt.Println(account.Plan.Name, account.Quotas["flow"])
+	}
+	_, _ = client.UpdateSettings(ctx, map[string]any{"alertEmails": []string{"ops@example.com"}})
+	members, _ := client.ListMembers(ctx)
+	fmt.Println(len(members), "miembros")
 }
 ```
 
@@ -95,10 +144,17 @@ Scopes: `scenarios:read/write`, `alerting:read/write`, `maintenance:read/write`,
 
 | Recurso | Métodos |
 |---|---|
-| Escenario (HTTP) | `CreateScenario`, `GetScenario`, `UpdateScenario`, `DeleteScenario`, `ListScenarios`, `MuteScenario` |
+| Escenario (HTTP) | `CreateScenario`, `GetScenario`, `UpdateScenario`, `DeleteScenario`, `ListScenarios`, `ListSpaceScenarios`, `MoveScenarioToSpace`, `MuteScenario`, `SetScenarioBaseline` |
+| Ejecución | `RunScenario`, `ListRuns`, `GetRun` (enlace firmado a la captura del paso fallido) |
+| Incidente | `ListIncidents`, `UpdateIncident` (cerrar, reabrir, informe, publicar) |
+| Espacio | `CreateSpace`, `GetSpace`, `UpdateSpace`, `ArchiveSpace`, `ListSpaces` |
+| Página de estado | `CreateStatusPage`, `GetStatusPage`, `UpdateStatusPage`, `ListStatusPages` |
+| SLA | `GetSla` (medición), `UpsertSlaTarget` (PUT), `GetSlaTarget`, `DeleteSlaTarget`, `ListSlaTargets` |
+| Ajustes | `GetSettings`, `UpdateSettings` |
+| Cuenta | `GetAccount` (organización, plan, cuotas) |
+| Miembro | `ListMembers` (solo lectura) |
 | Ventana de mantenimiento | `CreateMaintenanceWindow`, `GetMaintenanceWindow`, `DeleteMaintenanceWindow`, `ListMaintenanceWindows` |
 | Webhook | `CreateWebhook`, `GetWebhook`, `DeleteWebhook`, `ListWebhooks` |
-| Objetivo SLA | `UpsertSlaTarget` (PUT), `GetSlaTarget`, `DeleteSlaTarget`, `ListSlaTargets` |
 
 Los recorridos de navegador **no** se gestionan aquí: créelos en la consola
 [Pathly](https://pathlyhq.com). Este paquete es solo para escenarios **HTTP**
@@ -146,7 +202,7 @@ Véase [examples/complete](./examples/complete) y la referencia API en
 | | |
 |---|---|
 | **Empresa** | Pathly |
-| **Autor** | Simon Raynaud / keyral |
+| **Autor** | Pathly |
 
 Véase [AUTHORS](AUTHORS). Sitio: [pathlyhq.com](https://pathlyhq.com).
 

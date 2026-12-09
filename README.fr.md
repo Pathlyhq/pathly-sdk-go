@@ -30,13 +30,83 @@ export PATHLY_API_TOKEN="sp_…"
 ```
 
 ```go
-client, err := pathly.New()
-name := "Checkout"
-url := "https://shop.example.com/cart"
-sc, err := client.CreateScenario(context.Background(), pathly.ScenarioInput{
-	Name: &name,
-	URL:  &url,
-}, "")
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/pathlyhq/pathly-sdk-go"
+)
+
+func ptr[T any](v T) *T { return &v }
+
+func main() {
+	ctx := context.Background()
+	client, err := pathly.New() // lit PATHLY_API_TOKEN
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Un Espace par client, site ou application.
+	space, err := client.CreateSpace(ctx, pathly.SpaceInput{Name: ptr("Acme Shop"), Kind: ptr("client")})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	sc, err := client.CreateScenario(ctx, pathly.ScenarioInput{
+		Name:        ptr("Checkout"),
+		URL:         ptr("https://shop.example.com/cart"),
+		IntervalSec: ptr(int64(300)),
+		SpaceID:     &space.ID,
+	}, "")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Lancer maintenant, puis lire le verdict.
+	if _, err := client.RunScenario(ctx, sc.ID); err != nil {
+		log.Fatal(err)
+	}
+	runs, err := client.ListRuns(ctx, sc.ID)
+	if err == nil && len(runs) > 0 {
+		fmt.Println(runs[0].Status, runs[0].LatencyMs)
+	}
+
+	// Clore un incident avec un constat public.
+	incidents, _ := client.ListIncidents(ctx)
+	for _, inc := range incidents {
+		if inc.Status == "open" {
+			_, _ = client.UpdateIncident(ctx, inc.ID, pathly.IncidentUpdate{
+				Status:           ptr("resolved"),
+				Postmortem:       ptr("Cache CDN purgé, paiement rétabli à 14 h 05."),
+				PublicPostmortem: ptr(true),
+			})
+			break
+		}
+	}
+
+	// Publier la page de statut de l’Espace.
+	page, err := client.CreateStatusPage(ctx, pathly.StatusPageInput{SpaceID: &space.ID}, "")
+	if err == nil {
+		_, _ = client.UpdateStatusPage(ctx, page.ID, pathly.StatusPageInput{Public: ptr(true)})
+	}
+
+	// Objectif SLA, puis disponibilité mesurée et budget d’erreur.
+	_, _ = client.UpsertSlaTarget(ctx, pathly.SlaTargetInput{MonitorID: &sc.ID, ObjectivePct: 99.9, WindowDays: 30}, "")
+	sla, _ := client.GetSla(ctx)
+	fmt.Println(sla)
+
+	// Offre, quotas, réglages et membres.
+	account, err := client.GetAccount(ctx)
+	if err == nil {
+		fmt.Println(account.Plan.Name, account.Quotas["flow"])
+	}
+	_, _ = client.UpdateSettings(ctx, map[string]any{"alertEmails": []string{"ops@example.com"}})
+	members, _ := client.ListMembers(ctx)
+	fmt.Println(len(members), "membres")
+}
 ```
 
 ## Authentification
@@ -52,6 +122,21 @@ Doc API : [pathlyhq.com/fr/developers](https://pathlyhq.com/fr/developers).
 Les parcours navigateur se créent dans la console [Pathly](https://pathlyhq.com) :
 ce SDK couvre les scénarios **HTTP** de [Pathly monitoring](https://pathlyhq.com).
 Le secret webhook n’est renvoyé qu’à la création.
+
+## Ressources
+
+| Ressource | Méthodes |
+|---|---|
+| Scénario | `CreateScenario`, `GetScenario`, `UpdateScenario`, `DeleteScenario`, `ListScenarios`, `ListSpaceScenarios`, `MoveScenarioToSpace`, `MuteScenario`, `SetScenarioBaseline` |
+| Exécution | `RunScenario`, `ListRuns`, `GetRun` |
+| Incident | `ListIncidents`, `UpdateIncident` |
+| Espace | `CreateSpace`, `GetSpace`, `UpdateSpace`, `ArchiveSpace`, `ListSpaces` |
+| Page de statut | `CreateStatusPage`, `GetStatusPage`, `UpdateStatusPage`, `ListStatusPages` |
+| SLA | `GetSla`, `UpsertSlaTarget`, `GetSlaTarget`, `DeleteSlaTarget`, `ListSlaTargets` |
+| Réglages, compte, membres | `GetSettings`, `UpdateSettings`, `GetAccount`, `ListMembers` |
+
+Les tests exécutent le client contre un serveur simulé à partir du contrat
+OpenAPI de l’API (`testdata/openapi.json`).
 
 ## Développement
 
@@ -85,7 +170,7 @@ Liens utiles : [pathlyhq.com](https://pathlyhq.com),
 | | |
 |---|---|
 | **Entreprise** | Pathly |
-| **Auteur** | Simon Raynaud / keyral |
+| **Auteur** | Pathly |
 
 Voir [AUTHORS](AUTHORS). Site : [pathlyhq.com](https://pathlyhq.com).
 

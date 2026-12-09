@@ -22,7 +22,7 @@ import (
 
 const (
 	// Version is the SDK semver (also used in the default User-Agent).
-	Version = "0.1.1" // x-release-please-version
+	Version = "0.2.0" // x-release-please-version
 
 	// DefaultBaseURL is the production API.
 	DefaultBaseURL = "https://api.pathlyhq.com"
@@ -226,7 +226,18 @@ func (c *Client) Ping(ctx context.Context) error {
 	return err
 }
 
-func listPaged[T any](ctx context.Context, c *Client, base string) ([]T, error) {
+// listAll reads a list the API returns whole, without limit or cursor.
+func listAll[T any](ctx context.Context, c *Client, path string) ([]T, error) {
+	var out struct {
+		Items []T `json:"items"`
+	}
+	if err := c.do(ctx, request{method: http.MethodGet, path: path, out: &out}); err != nil {
+		return nil, err
+	}
+	return out.Items, nil
+}
+
+func listPaged[T any](ctx context.Context, c *Client, base string, filters ...url.Values) ([]T, error) {
 	var all []T
 	cursor := ""
 	for page := 0; page < maxPages; page++ {
@@ -235,6 +246,11 @@ func listPaged[T any](ctx context.Context, c *Client, base string) ([]T, error) 
 			NextCursor *string `json:"nextCursor"`
 		}
 		query := url.Values{"limit": []string{pageSize}}
+		for _, f := range filters {
+			for k, v := range f {
+				query[k] = v
+			}
+		}
 		if cursor != "" {
 			query.Set("cursor", cursor)
 		}

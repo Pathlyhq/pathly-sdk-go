@@ -79,6 +79,41 @@ func (c *Client) ListScenarios(ctx context.Context) ([]Scenario, error) {
 	return listPaged[Scenario](ctx, c, "/v1/scenarios")
 }
 
+// ListSpaceScenarios walks every page of the scenarios filed in one Space.
+func (c *Client) ListSpaceScenarios(ctx context.Context, spaceID string) ([]Scenario, error) {
+	return listPaged[Scenario](ctx, c, "/v1/scenarios", url.Values{"space_id": []string{spaceID}})
+}
+
+// MoveScenarioToSpace files a scenario in a Space, or takes it out of its
+// Space when spaceID is nil.
+func (c *Client) MoveScenarioToSpace(ctx context.Context, id string, spaceID *string) (*Scenario, error) {
+	out := &Scenario{}
+	err := c.do(ctx, request{
+		method: http.MethodPatch,
+		path:   "/v1/scenarios/" + url.PathEscape(id),
+		body:   map[string]any{"spaceId": spaceID},
+		out:    out,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SetScenarioBaseline makes the last successful run the comparison baseline.
+// It returns the id of that run.
+func (c *Client) SetScenarioBaseline(ctx context.Context, id string) (string, error) {
+	var out struct {
+		BaselineRunID string `json:"baselineRunId"`
+	}
+	err := c.do(ctx, request{
+		method: http.MethodPost,
+		path:   "/v1/scenarios/" + url.PathEscape(id) + "/baseline",
+		out:    &out,
+	})
+	return out.BaselineRunID, err
+}
+
 // MuteScenario mutes or unmutes. A nil until wakes the scenario up.
 func (c *Client) MuteScenario(ctx context.Context, id string, until *string) error {
 	body := map[string]any{"mutedUntil": until}
@@ -134,9 +169,9 @@ func (c *Client) DeleteMaintenanceWindow(ctx context.Context, id string) error {
 	})
 }
 
-// ListMaintenanceWindows lists every page of maintenance windows.
+// ListMaintenanceWindows lists every maintenance window.
 func (c *Client) ListMaintenanceWindows(ctx context.Context) ([]MaintenanceWindow, error) {
-	return listPaged[MaintenanceWindow](ctx, c, "/v1/maintenance-windows")
+	return listAll[MaintenanceWindow](ctx, c, "/v1/maintenance-windows")
 }
 
 // ---------------------------------------------------------------------------
@@ -184,9 +219,9 @@ func (c *Client) DeleteWebhook(ctx context.Context, id string) error {
 	})
 }
 
-// ListWebhooks lists every page of webhooks.
+// ListWebhooks lists every webhook.
 func (c *Client) ListWebhooks(ctx context.Context) ([]Webhook, error) {
-	return listPaged[Webhook](ctx, c, "/v1/webhooks")
+	return listAll[Webhook](ctx, c, "/v1/webhooks")
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +269,7 @@ func (c *Client) DeleteSlaTarget(ctx context.Context, id string) error {
 	})
 }
 
-// ListSlaTargets lists every page of SLA targets.
+// ListSlaTargets lists every SLA target.
 func (c *Client) ListSlaTargets(ctx context.Context) ([]SlaTarget, error) {
-	return listPaged[SlaTarget](ctx, c, "/v1/sla-targets")
+	return listAll[SlaTarget](ctx, c, "/v1/sla-targets")
 }

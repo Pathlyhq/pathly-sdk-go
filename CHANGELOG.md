@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-09
+
+### Added
+
+- Runs: `RunScenario`, `ListRuns`, `GetRun` (verdict and signed screenshot link of the failed step).
+- Incidents: `ListIncidents`, `UpdateIncident` (resolve, reopen, write and publish the postmortem).
+- Spaces: `CreateSpace`, `GetSpace`, `UpdateSpace`, `ArchiveSpace`, `ListSpaces`.
+- Status pages: `CreateStatusPage`, `GetStatusPage`, `UpdateStatusPage`, `ListStatusPages`.
+- Settings (`GetSettings`, `UpdateSettings`), account (`GetAccount`), members (`ListMembers`), measured SLA (`GetSla`), `SetScenarioBaseline`.
+- `SpaceID` on `Scenario` and `ScenarioInput`, `ListSpaceScenarios` and `MoveScenarioToSpace` (pathly#256).
+- Contract tests: the SDK runs against a server simulated from the API OpenAPI contract.
+
+### Fixed
+
+- `ListWebhooks`, `ListMaintenanceWindows` and `ListSlaTargets` no longer send `limit` and `cursor`, which these routes do not take.
+
 ## 0.1.1 — 2026-09-26
 
 - `ScenarioInput.HttpChain` for Chain hops (`httpChain` on `/v1/scenarios`).
